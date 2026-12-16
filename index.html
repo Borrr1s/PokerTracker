@@ -1,0 +1,2214 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MTT Grind Hub: 0 → 1M$</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <!-- React 18 UMD & Babel Standalone -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <!-- Firebase v10 Compat SDK (App + Realtime Database) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    body {
+      background-color: #020617;
+      color: #f1f5f9;
+      font-family: 'Inter', system-ui, sans-serif;
+      overscroll-behavior-y: none;
+    }
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+    /* Rock-solid 13x13 Preflop Matrix */
+    .poker-matrix-13 {
+      display: grid;
+      grid-template-columns: repeat(13, minmax(0, 1fr));
+      gap: 2px;
+    }
+    @media (min-width: 640px) {
+      .poker-matrix-13 { gap: 3px; }
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 antialiased">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo, useRef, useCallback } = React;
+
+    // =========================================================================
+    // INLINE SVG ICONS (Zero external icon dependencies)
+    // =========================================================================
+    const Icon = ({ path, className = 'w-4 h-4', viewBox = '0 0 24 24' }) => (
+      <svg className={className} viewBox={viewBox} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        {path}
+      </svg>
+    );
+
+    const Icons = {
+      Trophy: (p) => <Icon {...p} path={<><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></>} />,
+      Play: (p) => <Icon {...p} path={<polygon points="6 3 20 12 6 21 6 3"/>} />,
+      Pause: (p) => <Icon {...p} path={<><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></>} />,
+      RotateCcw: (p) => <Icon {...p} path={<><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></>} />,
+      Clock: (p) => <Icon {...p} path={<><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></>} />,
+      Coffee: (p) => <Icon {...p} path={<><path d="M10 2v2"/><path d="M14 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/><path d="M6 2v2"/></>} />,
+      Cloud: (p) => <Icon {...p} path={<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>} />,
+      Check: (p) => <Icon {...p} path={<polyline points="20 6 9 17 4 12"/>} />,
+      X: (p) => <Icon {...p} path={<><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></>} />,
+      Plus: (p) => <Icon {...p} path={<><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></>} />,
+      Trash: (p) => <Icon {...p} path={<><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></>} />,
+      Edit: (p) => <Icon {...p} path={<><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></>} />,
+      Monitor: (p) => <Icon {...p} path={<><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></>} />,
+      Alert: (p) => <Icon {...p} path={<><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></>} />,
+      Copy: (p) => <Icon {...p} path={<><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></>} />,
+      Download: (p) => <Icon {...p} path={<><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></>} />,
+      Upload: (p) => <Icon {...p} path={<><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></>} />,
+      Image: (p) => <Icon {...p} path={<><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></>} />,
+      Brush: (p) => <Icon {...p} path={<><path d="m9.06 11.9 8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08"/><path d="M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-2.5 1.52-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z"/></>} />,
+      Link: (p) => <Icon {...p} path={<><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></>} />,
+    };
+
+    // =========================================================================
+    // CONSTANTS & GGPOKER $1–$15 TOURNAMENT GRID (23 TOURNAMENTS)
+    // =========================================================================
+    const STORAGE_KEY = 'mtt_grind_hub_state_v4';
+    const SYNC_CFG_KEY = 'mtt_grind_hub_firebase_cfg_v4';
+    const CLIENT_ID = 'client_' + Math.random().toString(36).slice(2, 10);
+
+    const FORMATS = [
+      { id: 'PKO', label: 'PKO / Bounty', color: '#06b6d4' },
+      { id: 'Regular', label: 'Regular / Daily', color: '#6366f1' },
+      { id: 'Mystery', label: 'Mystery Bounty', color: '#a855f7' },
+      { id: 'Ocean', label: 'Ocean KO', color: '#14b8a6' },
+      { id: 'PLO', label: 'PLO (исключение)', color: '#f43f5e' },
+    ];
+
+    const GGPOKER_TOURNAMENTS = [
+      { name: 'Bounty Hunters Micro', buyin: 1.08, format: 'PKO', cat: 'PKO' },
+      { name: 'Bounty Hunters Micro', buyin: 2.16, format: 'PKO', cat: 'PKO' },
+      { name: 'Bounty Hunters', buyin: 2.50, format: 'PKO', cat: 'PKO' },
+      { name: 'Bounty Hunters Deepstack', buyin: 3.20, format: 'PKO', cat: 'PKO' },
+      { name: 'Bounty Hunters Daily Main', buyin: 5.40, format: 'PKO', cat: 'PKO' },
+      { name: 'Bounty Hunters Special', buyin: 8.55, format: 'PKO', cat: 'PKO' },
+      { name: 'Bounty Hunters', buyin: 10.80, format: 'PKO', cat: 'PKO' },
+      { name: 'Bounty Hunters Special', buyin: 15.00, format: 'PKO', cat: 'PKO' },
+      { name: 'Daily Micro', buyin: 1.00, format: 'Regular', cat: 'Regular' },
+      { name: 'Daily Special', buyin: 2.00, format: 'Regular', cat: 'Regular' },
+      { name: 'Daily Freezeout', buyin: 3.00, format: 'Regular', cat: 'Regular' },
+      { name: 'Daily Special', buyin: 5.00, format: 'Regular', cat: 'Regular' },
+      { name: 'Sunday / Daily Main', buyin: 5.50, format: 'Regular', cat: 'Regular' },
+      { name: 'Daily Hyper / Turbo', buyin: 8.00, format: 'Regular', cat: 'Regular' },
+      { name: 'Daily Monster Stack', buyin: 10.00, format: 'Regular', cat: 'Regular' },
+      { name: 'Daily Deepstack', buyin: 15.00, format: 'Regular', cat: 'Regular' },
+      { name: 'Mystery Bounty Micro', buyin: 2.10, format: 'Mystery', cat: 'MysteryOcean' },
+      { name: 'Mystery Bounty Mini', buyin: 5.25, format: 'Mystery', cat: 'MysteryOcean' },
+      { name: 'Mystery Bounty', buyin: 10.80, format: 'Mystery', cat: 'MysteryOcean' },
+      { name: 'Battle Royale / Ocean Micro', buyin: 2.50, format: 'Ocean', cat: 'MysteryOcean' },
+      { name: 'Ocean KO', buyin: 5.00, format: 'Ocean', cat: 'MysteryOcean' },
+      { name: 'Ocean Special', buyin: 10.00, format: 'Ocean', cat: 'MysteryOcean' },
+      { name: 'Zodiac / Mini Main', buyin: 15.00, format: 'Regular', cat: 'Regular' },
+    ];
+
+    const STUDY_ITEMS = [
+      { id: 'solvers', label: 'Солверы (GTO Wizard / ICMIZER 4)', defaultMin: 30 },
+      { id: 'video', label: 'Уроки / FunFarm / видеоразборы', defaultMin: 45 },
+      { id: 'spots', label: 'Разбор базы и своих спотов', defaultMin: 30 },
+      { id: 'charts', label: 'Префлоп чарты и тренажёр', defaultMin: 15 },
+      { id: 'mental', label: 'Психология / разминка перед каткой', defaultMin: 10 },
+    ];
+
+    const FOCUS_PRESETS = [
+      'Не блефовать в телефонов на ривере без блокеров',
+      'Считать баунти-эквивалент в PKO / Mystery',
+      'Жёсткий контроль ICM на баббле и предфиналке',
+      'Никаких тильт-рег в PLO',
+      'Тайтовый коллдаун против пассивных линий микролимитов',
+    ];
+
+    const BOUNTY_CHIPS = [0.5, 1.25, 2.5, 5.0, 10.0];
+    const STAGES = ['Ранняя', 'Средняя', 'Баббл', 'ITM', 'Финалка'];
+    const MILESTONES = [500, 1000, 5000, 25000, 100000, 1000000];
+    const RANKS = ['A', 'K', 'Q', 'J', 'T', '9', '8', '7', '6', '5', '4', '3', '2'];
+
+    const createSession = () => ({
+      id: 'sess_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+      date: new Date().toLocaleDateString('ru-RU'),
+      createdAt: Date.now(),
+      status: 'active',
+      wakeUpTime: '03:30',
+      bedTime: '21:00',
+      sleepHours: 6.5,
+      focusScore: 8,
+      study: {
+        solvers: { done: false, minutes: 30 },
+        video: { done: false, minutes: 45 },
+        spots: { done: false, minutes: 30 },
+        charts: { done: false, minutes: 15 },
+        mental: { done: false, minutes: 10 },
+      },
+      focusRules: '',
+      gridChecklist: {
+        Regular: true,
+        PKO: true,
+        Mystery: true,
+        Ocean: true,
+        NoTiltPLO: true,
+      },
+      startedAt: null,
+      elapsedSeconds: 0,
+      tournaments: [],
+      gameQuality: { A: 0, B: 0, C: 0 },
+      summary: { mainLeak: '', bestDecision: '', nextFocus: '' },
+    });
+
+    const getDefaultAppState = () => {
+      const first = createSession();
+      return {
+        startingBankroll: 150,
+        activeSessionId: first.id,
+        sessions: [first],
+        spots: [],
+        customCharts: {},
+        updatedAt: Date.now(),
+        updatedBy: CLIENT_ID,
+      };
+    };
+
+    // =========================================================================
+    // PREFLOP CHARTS ENGINE (13x13, 1326 COMBOS)
+    // =========================================================================
+    const CHART_SCENARIOS = [
+      { id: 'RFI', label: 'RFI (Open)' },
+      { id: 'vsRFI', label: 'vs RFI' },
+      { id: 'BBDef', label: 'BB Defense' },
+      { id: 'PushFold', label: 'Push / Fold' },
+    ];
+    const CHART_STACKS = ['10BB', '15BB', '25BB', '40BB'];
+    const CHART_POSITIONS = {
+      RFI: ['UTG', 'MP', 'CO', 'BTN', 'SB'],
+      vsRFI: ['MP vs UTG', 'CO vs UTG', 'BTN vs CO', 'SB vs BTN'],
+      BBDef: ['BB vs UTG', 'BB vs CO', 'BB vs BTN', 'BB vs SB'],
+      PushFold: ['UTG', 'MP', 'CO', 'BTN', 'SB'],
+    };
+    const CHART_FORMATS = [
+      { id: 'ChipEV', label: 'ChipEV' },
+      { id: 'PKO', label: 'PKO' },
+      { id: 'ICM', label: 'ICM' },
+      { id: 'FT', label: 'FT' },
+    ];
+
+    const CHART_ACTIONS = {
+      RAISE: { id: 'RAISE', label: 'Raise / Open / Push', short: 'Raise/Push', bg: 'bg-emerald-600 text-white border-emerald-400/50', bar: 'bg-emerald-500', text: 'text-emerald-400' },
+      THREEBET: { id: 'THREEBET', label: '3-Bet / Bluff', short: '3-Bet/Bluff', bg: 'bg-rose-600 text-white border-rose-400/50', bar: 'bg-rose-500', text: 'text-rose-400' },
+      CALL: { id: 'CALL', label: 'Call / Limp', short: 'Call/Limp', bg: 'bg-sky-600 text-white border-sky-400/50', bar: 'bg-sky-500', text: 'text-sky-400' },
+      MIX: { id: 'MIX', label: 'Mixed 50/50', short: 'Mixed 50/50', bg: 'bg-amber-500 text-slate-950 border-amber-300/60', bar: 'bg-amber-500', text: 'text-amber-400' },
+      FOLD: { id: 'FOLD', label: 'Fold', short: 'Fold', bg: 'bg-slate-800 text-slate-400 border-slate-700/70', bar: 'bg-slate-600', text: 'text-slate-400' },
+    };
+
+    const getHandInfo = (r, c) => {
+      if (r === c) return { label: RANKS[r] + RANKS[c], type: 'pair', combos: 6, high: r, low: c };
+      if (r < c) return { label: RANKS[r] + RANKS[c] + 's', type: 'suited', combos: 4, high: r, low: c };
+      return { label: RANKS[c] + RANKS[r] + 'o', type: 'offsuit', combos: 12, high: c, low: r };
+    };
+
+    const getHandScore = (r, c) => {
+      const isPair = r === c;
+      const isSuited = r < c;
+      const high = Math.min(r, c);
+      const low = Math.max(r, c);
+      if (isPair) return [100, 98, 96, 94, 91, 87, 83, 79, 74, 69, 64, 59, 55][high];
+      let s = (12 - high) * 5.2 + (12 - low) * 2.4;
+      if (isSuited) s += 12;
+      if (low - high === 1 && high <= 8) s += isSuited ? 9 : 3;
+      else if (low - high === 2 && high <= 7) s += isSuited ? 5 : 1;
+      if (high === 0 && isSuited) s += 8;
+      if (high <= 3 && low <= 4) s += 6;
+      return Math.min(97, Math.max(5, Math.round(s)));
+    };
+
+    const buildDefaultRange = (scenario, stack, pos, format) => {
+      const grid = {};
+      const stackNum = parseInt(stack, 10) || 40;
+      const shift = format === 'PKO' ? -4 : format === 'ICM' ? 6 : format === 'FT' ? 4 : 0;
+
+      for (let r = 0; r < 13; r++) {
+        for (let c = 0; c < 13; c++) {
+          const { label, type, high, low } = getHandInfo(r, c);
+          const score = getHandScore(r, c);
+          const isSuited = type === 'suited';
+          let act = 'FOLD';
+
+          if (scenario === 'RFI') {
+            const thMap = { UTG: 72, MP: 65, CO: 56, BTN: 42, SB: 39 };
+            const th = (thMap[pos] ?? 60) + shift + (stackNum <= 15 ? 4 : 0);
+            if (score >= th) act = 'RAISE';
+            else if (score >= th - 4) act = 'MIX';
+            else if (pos === 'SB' && stackNum <= 25 && score >= th - 14) act = 'CALL';
+          } else if (scenario === 'PushFold') {
+            const thMap = { UTG: stackNum <= 10 ? 64 : 70, MP: stackNum <= 10 ? 56 : 62, CO: stackNum <= 10 ? 48 : 55, BTN: stackNum <= 10 ? 36 : 44, SB: stackNum <= 10 ? 24 : 33 };
+            const th = (thMap[pos] ?? 52) + shift;
+            if (score >= th) act = 'RAISE';
+            else if (score >= th - 4) act = 'MIX';
+          } else if (scenario === 'vsRFI') {
+            const thMap = { 'MP vs UTG': 78, 'CO vs UTG': 74, 'BTN vs CO': 64, 'SB vs BTN': 58 };
+            const th = (thMap[pos] ?? 70) + shift;
+            if (score >= th + 14) act = 'THREEBET';
+            else if (isSuited && high === 0 && low >= 8 && low <= 11 && format !== 'ICM') act = 'THREEBET';
+            else if (score >= th) act = pos === 'SB vs BTN' ? 'THREEBET' : 'CALL';
+            else if (score >= th - 4 && format !== 'ICM') act = 'MIX';
+          } else if (scenario === 'BBDef') {
+            const thMap = { 'BB vs UTG': 58, 'BB vs CO': 47, 'BB vs BTN': 33, 'BB vs SB': 29 };
+            const th = (thMap[pos] ?? 45) + shift + (stackNum <= 15 ? 7 : 0);
+            if (score >= 89) act = 'THREEBET';
+            else if (isSuited && high === 0 && low >= 9 && stackNum >= 25 && format !== 'ICM') act = 'THREEBET';
+            else if (score >= th) act = 'CALL';
+            else if (score >= th - 4) act = 'MIX';
+          }
+          grid[label] = act;
+        }
+      }
+      return grid;
+    };
+
+    const getCoachHandTip = (hand, act, scenario, stack, pos, format) => {
+      const fmtNote =
+        format === 'PKO' ? 'В PKO баунти-эквивалент расширяет коллы и пуши, если ты покрываешь стек оппонента.' :
+        format === 'ICM' ? 'Под ICM потеря фишек стоит дороже — избегай маргинальных выставлений.' :
+        format === 'FT' ? 'На финалке давим на средние стеки и бережём стек при наличии ультракоротких.' :
+        'В ChipEV играем на максимальное математическое ожидание фишек.';
+      if (act === 'RAISE') return `${hand} (${pos}, ${stack}): уверенное открытие / пуш на велью. ${fmtNote}`;
+      if (act === 'THREEBET') return `${hand} (${pos}, ${stack}): сильный 3-бет (велью или поляризованный блеф с блокером). ${fmtNote}`;
+      if (act === 'CALL') return `${hand} (${pos}, ${stack}): плюсовый колл / защита, хорошо реализует эквити. ${fmtNote}`;
+      if (act === 'MIX') return `${hand} (${pos}, ${stack}): пограничная рука 50/50. Против тайтовых — агрессивнее, против телефонов — осторожнее. ${fmtNote}`;
+      return `${hand} (${pos}, ${stack}): дисциплинированный фолд. Не сжигай винрейт на слабых руках. ${fmtNote}`;
+    };
+
+    // =========================================================================
+    // HELPERS
+    // =========================================================================
+    const fmtMoney = (v, sign = false) => {
+      const n = Number(v) || 0;
+      const abs = Math.abs(n).toFixed(2);
+      if (n < 0) return `-$${abs}`;
+      if (sign && n > 0) return `+$${abs}`;
+      return `$${abs}`;
+    };
+
+    const fmtHMS = (sec) => {
+      const s = Math.max(0, Math.floor(sec || 0));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const r = s % 60;
+      return [h, m, r].map((x) => String(x).padStart(2, '0')).join(':');
+    };
+
+    const fmtDurShort = (ms) => {
+      const min = Math.max(0, Math.floor(ms / 60000));
+      const h = Math.floor(min / 60);
+      const m = min % 60;
+      return h > 0 ? `${h}ч ${m}м` : `${m}м`;
+    };
+
+    const calcSessionMetrics = (sess) => {
+      const list = sess?.tournaments || [];
+      let entries = 0, buyins = 0, bounties = 0, cashes = 0, active = 0, itm = 0, ft = 0;
+      list.forEach((t) => {
+        const e = Number(t.entries) || 1;
+        entries += e;
+        buyins += (Number(t.buyin) || 0) * e;
+        bounties += Number(t.bounties) || 0;
+        cashes += Number(t.cashout) || 0;
+        if (t.status === 'active') active++;
+        if (t.itm) itm++;
+        if (t.ft) ft++;
+      });
+      const payouts = bounties + cashes;
+      const profit = payouts - buyins;
+      const roi = buyins > 0 ? (profit / buyins) * 100 : 0;
+      const abi = entries > 0 ? buyins / entries : 0;
+      const itmPct = list.length > 0 ? (itm / list.length) * 100 : 0;
+      return { count: list.length, entries, buyins, bounties, cashes, payouts, profit, roi, abi, active, itm, itmPct, ft };
+    };
+
+    const compressImage = (file) =>
+      new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const maxW = 900;
+            let w = img.width, h = img.height;
+            if (w > maxW) { h = Math.round((h * maxW) / w); w = maxW; }
+            const canvas = document.createElement('canvas');
+            canvas.width = w; canvas.height = h;
+            canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL('image/jpeg', 0.65));
+          };
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+
+    const copyToClipboard = (text) => {
+      if (navigator.clipboard && window.isSecureContext) {
+        return navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+      }
+      fallbackCopy(text);
+      return Promise.resolve();
+    };
+
+    const fallbackCopy = (text) => {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+    };
+
+    // =========================================================================
+    // MAIN APP COMPONENT
+    // =========================================================================
+    function App() {
+      // Load initial state from localStorage
+      const [appState, setAppState] = useState(() => {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.sessions) && parsed.sessions.length > 0) {
+              return parsed;
+            }
+          }
+        } catch (e) {}
+        return getDefaultAppState();
+      });
+
+      // Firebase Realtime DB Sync Config
+      const [syncCfg, setSyncCfg] = useState(() => {
+        try {
+          const raw = localStorage.getItem(SYNC_CFG_KEY);
+          if (raw) return JSON.parse(raw);
+        } catch (e) {}
+        return { dbUrl: '', roomKey: '', autoConnect: false };
+      });
+      const [syncStatus, setSyncStatus] = useState('local'); // 'local' | 'connecting' | 'live' | 'error'
+      const [syncErrorMsg, setSyncErrorMsg] = useState('');
+      const fbRef = useRef(null);
+      const fbAppRef = useRef(null);
+      const isRemoteUpdateRef = useRef(false);
+      const pushTimeoutRef = useRef(null);
+
+      // UI & Navigation
+      const [activeTab, setActiveTab] = useState('live');
+      const [streamView, setStreamView] = useState(false);
+      const [isTimerRunning, setIsTimerRunning] = useState(false);
+      const [nowMs, setNowMs] = useState(Date.now());
+      const [toast, setToast] = useState(null);
+
+      // Header Bankroll Edit
+      const [editBr, setEditBr] = useState(false);
+      const [brInput, setBrInput] = useState(String(appState.startingBankroll || 150));
+
+      // LIVE Tab UI
+      const [ggCat, setGgCat] = useState('ALL');
+      const [selectedTId, setSelectedTId] = useState(null);
+      const [showBountyRow, setShowBountyRow] = useState(false);
+      const [customBounty, setCustomBounty] = useState('');
+      const [showBustRow, setShowBustRow] = useState(false);
+      const [bustCash, setBustCash] = useState('0');
+      const [bustPlace, setBustPlace] = useState('');
+      const [showCustomModal, setShowCustomModal] = useState(false);
+      const [customT, setCustomT] = useState({ name: '', buyin: '5.40', format: 'PKO' });
+      const [tiltAlert, setTiltAlert] = useState(false);
+
+      // POST Tab UI
+      const [spotForm, setSpotForm] = useState({
+        format: 'PKO', stage: 'Средняя', stackPos: '', desc: '', rule: '', screenshots: [],
+      });
+      const [spotFilterFmt, setSpotFilterFmt] = useState('ALL');
+      const [spotFilterStatus, setSpotFilterStatus] = useState('ALL');
+      const [lightboxImg, setLightboxImg] = useState(null);
+      const fileInputRef = useRef(null);
+      const importInputRef = useRef(null);
+
+      // CHARTS Tab UI
+      const [cScenario, setCScenario] = useState('RFI');
+      const [cStack, setCStack] = useState('40BB');
+      const [cPos, setCPos] = useState('CO');
+      const [cFormat, setCFormat] = useState('ChipEV');
+      const [selHand, setSelHand] = useState('A5s');
+      const [cEditMode, setCEditMode] = useState(false);
+      const [cBrush, setCBrush] = useState('RAISE');
+      const [isPainting, setIsPainting] = useState(false);
+
+      // STATS Tab UI
+      const [statsPeriod, setStatsPeriod] = useState('ALL');
+
+      const showToast = useCallback((msg, type = 'ok') => {
+        setToast({ msg, type });
+        setTimeout(() => setToast((p) => (p?.msg === msg ? null : p)), 2800);
+      }, []);
+
+      // Keep position valid when scenario changes
+      useEffect(() => {
+        const valid = CHART_POSITIONS[cScenario] || ['UTG'];
+        if (!valid.includes(cPos)) setCPos(valid[0]);
+      }, [cScenario, cPos]);
+
+      useEffect(() => {
+        const stop = () => setIsPainting(false);
+        window.addEventListener('mouseup', stop);
+        return () => window.removeEventListener('mouseup', stop);
+      }, []);
+
+      // =======================================================================
+      // SAVE TO LOCALSTORAGE + PUSH TO FIREBASE (DEBOUNCED)
+      // =======================================================================
+      useEffect(() => {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+        } catch (e) {
+          console.warn('localStorage quota warning:', e);
+        }
+
+        if (fbRef.current && !isRemoteUpdateRef.current && syncStatus === 'live') {
+          if (pushTimeoutRef.current) clearTimeout(pushTimeoutRef.current);
+          pushTimeoutRef.current = setTimeout(() => {
+            if (fbRef.current) {
+              fbRef.current.set(appState).catch((err) => {
+                console.error('Firebase push error:', err);
+                setSyncStatus('error');
+                setSyncErrorMsg('Ошибка записи (проверь Rules в Firebase)');
+              });
+            }
+          }, 150);
+        }
+        isRemoteUpdateRef.current = false;
+      }, [appState, syncStatus]);
+
+      // =======================================================================
+      // FIREBASE CONNECTION & URL PARAMS AUTO-CONNECT (?db=...&room=...)
+      // =======================================================================
+      const disconnectFirebase = useCallback(() => {
+        if (fbRef.current) {
+          fbRef.current.off();
+          fbRef.current = null;
+        }
+        setSyncStatus('local');
+        setSyncErrorMsg('');
+        setSyncCfg((prev) => {
+          const next = { ...prev, autoConnect: false };
+          localStorage.setItem(SYNC_CFG_KEY, JSON.stringify(next));
+          return next;
+        });
+      }, []);
+
+      const connectFirebase = useCallback((rawUrl, rawRoom) => {
+        const dbUrl = (rawUrl || '').trim().replace(/\/+$/, '');
+        const roomKey = (rawRoom || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
+
+        if (!dbUrl || !dbUrl.startsWith('https://')) {
+          setSyncStatus('error');
+          setSyncErrorMsg('URL должен начинаться с https://...');
+          return;
+        }
+        if (!roomKey || roomKey.length < 3) {
+          setSyncStatus('error');
+          setSyncErrorMsg('Введи секретный ключ комнаты (от 3 символов)');
+          return;
+        }
+
+        if (fbRef.current) {
+          fbRef.current.off();
+          fbRef.current = null;
+        }
+
+        setSyncStatus('connecting');
+        setSyncErrorMsg('');
+
+        try {
+          const appName = 'mtt_hub_' + btoa(dbUrl).replace(/[^a-zA-Z0-9]/g, '').slice(0, 12);
+          let fbApp = firebase.apps.find((a) => a.name === appName);
+          if (!fbApp) {
+            fbApp = firebase.initializeApp({ databaseURL: dbUrl }, appName);
+          }
+          fbAppRef.current = fbApp;
+          const db = fbApp.database();
+          const ref = db.ref('mtt_hub_rooms/' + roomKey);
+          fbRef.current = ref;
+
+          const newCfg = { dbUrl, roomKey, autoConnect: true };
+          setSyncCfg(newCfg);
+          localStorage.setItem(SYNC_CFG_KEY, JSON.stringify(newCfg));
+
+          ref.on(
+            'value',
+            (snap) => {
+              const remote = snap.val();
+              setSyncStatus('live');
+              setSyncErrorMsg('');
+              if (remote && Array.isArray(remote.sessions) && remote.sessions.length > 0) {
+                setAppState((local) => {
+                  if (remote.updatedBy === CLIENT_ID) return local;
+                  if ((remote.updatedAt || 0) >= (local.updatedAt || 0)) {
+                    isRemoteUpdateRef.current = true;
+                    return remote;
+                  }
+                  return local;
+                });
+              } else {
+                // First time connecting to empty room -> seed with local state
+                setAppState((local) => {
+                  ref.set({ ...local, updatedAt: Date.now(), updatedBy: CLIENT_ID }).catch(() => {});
+                  return local;
+                });
+              }
+            },
+            (err) => {
+              console.error('Firebase read error:', err);
+              setSyncStatus('error');
+              setSyncErrorMsg(err.message || 'Нет доступа к базе. Проверь Rules.');
+            }
+          );
+        } catch (err) {
+          setSyncStatus('error');
+          setSyncErrorMsg(err.message || 'Некорректный Firebase URL');
+        }
+      }, []);
+
+      // Parse ?db= and ?room= on mount or auto-reconnect saved config
+      useEffect(() => {
+        const params = new URLSearchParams(window.location.search);
+        const urlDb = params.get('db');
+        const urlRoom = params.get('room');
+        if (urlDb && urlRoom) {
+          window.history.replaceState({}, document.title, window.location.pathname);
+          connectFirebase(urlDb, urlRoom);
+          showToast('Облако подключено по ссылке!');
+        } else if (syncCfg.autoConnect && syncCfg.dbUrl && syncCfg.roomKey) {
+          connectFirebase(syncCfg.dbUrl, syncCfg.roomKey);
+        }
+        return () => {
+          if (fbRef.current) fbRef.current.off();
+        };
+      }, []);
+
+      // =======================================================================
+      // STATE MUTATION HELPER
+      // =======================================================================
+      const mutateState = useCallback((updater) => {
+        setAppState((prev) => {
+          const next = typeof updater === 'function' ? updater(prev) : { ...prev, ...updater };
+          return { ...next, updatedAt: Date.now(), updatedBy: CLIENT_ID };
+        });
+      }, []);
+
+      const currentSession = useMemo(() => {
+        return appState.sessions.find((s) => s.id === appState.activeSessionId) || appState.sessions[0] || createSession();
+      }, [appState.sessions, appState.activeSessionId]);
+
+      const updateCurrentSession = useCallback((updater) => {
+        mutateState((prev) => ({
+          ...prev,
+          sessions: prev.sessions.map((s) =>
+            s.id === currentSession.id ? (typeof updater === 'function' ? updater(s) : { ...s, ...updater }) : s
+          ),
+        }));
+      }, [mutateState, currentSession.id]);
+
+      // =======================================================================
+      // 1-SECOND CLOCK & GGPOKER BREAK TIMER
+      // =======================================================================
+      useEffect(() => {
+        const id = setInterval(() => {
+          setNowMs(Date.now());
+          if (isTimerRunning) {
+            updateCurrentSession((s) => ({
+              ...s,
+              startedAt: s.startedAt || Date.now(),
+              elapsedSeconds: (s.elapsedSeconds || 0) + 1,
+            }));
+          }
+        }, 1000);
+        return () => clearInterval(id);
+      }, [isTimerRunning, updateCurrentSession]);
+
+      const breakInfo = useMemo(() => {
+        const d = new Date(nowMs);
+        const m = d.getMinutes(), s = d.getSeconds();
+        if (m >= 55) {
+          const rem = (60 - m) * 60 - s;
+          return {
+            state: 'break',
+            text: `ПЕРЕРЫВ ${String(Math.floor(rem / 60)).padStart(2, '0')}:${String(rem % 60).padStart(2, '0')}`,
+          };
+        }
+        const rem = (55 - m) * 60 - s;
+        return {
+          state: rem <= 180 ? 'soon' : 'normal',
+          text: `Перерыв ${String(Math.floor(rem / 60)).padStart(2, '0')}:${String(rem % 60).padStart(2, '0')}`,
+        };
+      }, [nowMs]);
+
+      // =======================================================================
+      // DERIVED METRICS
+      // =======================================================================
+      const curMetrics = useMemo(() => calcSessionMetrics(currentSession), [currentSession]);
+      const allProfit = useMemo(
+        () => appState.sessions.reduce((acc, s) => acc + calcSessionMetrics(s).profit, 0),
+        [appState.sessions]
+      );
+      const currentBankroll = (Number(appState.startingBankroll) || 0) + allProfit;
+
+      const milestone = useMemo(() => {
+        const next = MILESTONES.find((m) => m > currentBankroll) || 1000000;
+        const idx = MILESTONES.indexOf(next);
+        const prev = idx > 0 ? MILESTONES[idx - 1] : 0;
+        const pct = Math.max(0, Math.min(100, ((currentBankroll - prev) / (next - prev)) * 100));
+        return { next, pct };
+      }, [currentBankroll]);
+
+      const studyMinutesToday = useMemo(() => {
+        const st = currentSession.study || {};
+        return Object.values(st).reduce((a, x) => a + (x?.done ? Number(x.minutes) || 0 : 0), 0);
+      }, [currentSession.study]);
+
+      const sessionSpanMs = useMemo(() => {
+        const start = currentSession.startedAt || nowMs;
+        return Math.max(60000, nowMs - start, (currentSession.elapsedSeconds || 0) * 1000);
+      }, [currentSession.startedAt, currentSession.elapsedSeconds, nowMs]);
+
+      // =======================================================================
+      // TOURNAMENT ACTIONS
+      // =======================================================================
+      const handleAddTournament = ({ name, buyin, format }) => {
+        const now = Date.now();
+        const start = currentSession.startedAt || now;
+        const newT = {
+          id: 't_' + now + '_' + Math.random().toString(36).slice(2, 5),
+          name: name || `${format} $${buyin}`,
+          format,
+          buyin: Number(buyin) || 0,
+          entries: 1,
+          bounties: 0,
+          cashout: 0,
+          lateRegEnded: false,
+          itm: false,
+          ft: false,
+          status: 'active',
+          place: '',
+          startOffsetMs: Math.max(0, now - start),
+          endOffsetMs: null,
+        };
+        updateCurrentSession((s) => ({
+          ...s,
+          startedAt: s.startedAt || now,
+          tournaments: [newT, ...(s.tournaments || [])],
+        }));
+        if (!isTimerRunning) setIsTimerRunning(true);
+        setSelectedTId(newT.id);
+        setShowBountyRow(false);
+        setShowBustRow(false);
+        showToast(`+ ${newT.name} (${fmtMoney(newT.buyin)})`);
+      };
+
+      const updateT = (tId, fn) => {
+        updateCurrentSession((s) => ({
+          ...s,
+          tournaments: (s.tournaments || []).map((t) => (t.id === tId ? (typeof fn === 'function' ? fn(t) : { ...t, ...fn }) : t)),
+        }));
+      };
+
+      const addBounty = (tId, val) => {
+        const n = parseFloat(val);
+        if (isNaN(n) || n <= 0) return;
+        updateT(tId, (t) => ({ ...t, bounties: Number(((t.bounties || 0) + n).toFixed(2)) }));
+        setCustomBounty('');
+        showToast(`Баунти +${fmtMoney(n)}`);
+      };
+
+      const bustTournament = (tId) => {
+        const cash = parseFloat(bustCash) || 0;
+        const start = currentSession.startedAt || Date.now();
+        updateT(tId, (t) => ({
+          ...t,
+          status: 'finished',
+          cashout: cash,
+          itm: t.itm || cash > 0,
+          place: bustPlace.trim(),
+          endOffsetMs: Math.max(0, Date.now() - start),
+        }));
+        setShowBustRow(false);
+        setBustCash('0');
+        setBustPlace('');
+        showToast('Турнир завершён');
+      };
+
+      // =======================================================================
+      // SPOTS & SCREENSHOTS
+      // =======================================================================
+      const handleAddScreenshot = async (file) => {
+        if (!file || !file.type.startsWith('image/')) return;
+        if (spotForm.screenshots.length >= 2) {
+          showToast('Максимум 2 скриншота на раздачу', 'err');
+          return;
+        }
+        try {
+          const dataUrl = await compressImage(file);
+          setSpotForm((p) => ({ ...p, screenshots: [...p.screenshots, dataUrl].slice(0, 2) }));
+          showToast('Скриншот сжат и добавлен');
+        } catch {
+          showToast('Не удалось обработать картинку', 'err');
+        }
+      };
+
+      const handleSpotPaste = async (e) => {
+        const items = e.clipboardData?.items;
+        if (!items) return;
+        for (let i = 0; i < items.length; i++) {
+          if (items[i].type.includes('image')) {
+            e.preventDefault();
+            await handleAddScreenshot(items[i].getAsFile());
+            break;
+          }
+        }
+      };
+
+      const saveSpot = (e) => {
+        e.preventDefault();
+        if (!spotForm.desc.trim()) return;
+        const newSpot = {
+          id: 'sp_' + Date.now(),
+          date: new Date().toLocaleDateString('ru-RU'),
+          resolved: false,
+          ...spotForm,
+        };
+        mutateState((p) => ({ ...p, spots: [newSpot, ...(p.spots || [])] }));
+        setSpotForm({ format: 'PKO', stage: 'Средняя', stackPos: '', desc: '', rule: '', screenshots: [] });
+        showToast('Раздача сохранена');
+      };
+
+      // =======================================================================
+      // CHARTS COMPUTED
+      // =======================================================================
+      const chartKey = `${cScenario}_${cStack}_${cPos}_${cFormat}`.replace(/\s+/g, '');
+      const baseGrid = useMemo(() => buildDefaultRange(cScenario, cStack, cPos, cFormat), [cScenario, cStack, cPos, cFormat]);
+      const activeGrid = useMemo(() => ({ ...baseGrid, ...(appState.customCharts?.[chartKey] || {}) }), [baseGrid, appState.customCharts, chartKey]);
+
+      const chartStats = useMemo(() => {
+        const counts = { RAISE: 0, THREEBET: 0, CALL: 0, MIX: 0, FOLD: 0 };
+        for (let r = 0; r < 13; r++) {
+          for (let c = 0; c < 13; c++) {
+            const { label, combos } = getHandInfo(r, c);
+            const act = activeGrid[label] || 'FOLD';
+            counts[act] = (counts[act] || 0) + combos;
+          }
+        }
+        const vpip = counts.RAISE + counts.THREEBET + counts.CALL + counts.MIX * 0.5;
+        return { counts, vpipCombos: Math.round(vpip), vpipPct: (vpip / 1326) * 100 };
+      }, [activeGrid]);
+
+      const paintHand = (label) => {
+        if (!cEditMode) return;
+        mutateState((prev) => ({
+          ...prev,
+          customCharts: {
+            ...(prev.customCharts || {}),
+            [chartKey]: { ...(prev.customCharts?.[chartKey] || {}), [label]: cBrush },
+          },
+        }));
+      };
+
+      // =======================================================================
+      // STATS COMPUTED
+      // =======================================================================
+      const filteredSessions = useMemo(() => {
+        if (statsPeriod === 'ALL') return appState.sessions;
+        const now = Date.now();
+        const today = new Date().toLocaleDateString('ru-RU');
+        return appState.sessions.filter((s) => {
+          if (statsPeriod === 'TODAY') return s.date === today;
+          const days = (now - (s.createdAt || now)) / 86400000;
+          return statsPeriod === '7D' ? days <= 7 : days <= 30;
+        });
+      }, [appState.sessions, statsPeriod]);
+
+      const stats = useMemo(() => {
+        let count = 0, buyins = 0, payouts = 0, itm = 0, ft = 0, sec = 0;
+        const fmtMap = { PKO: { profit: 0, count: 0 }, Regular: { profit: 0, count: 0 }, Mystery: { profit: 0, count: 0 }, Ocean: { profit: 0, count: 0 } };
+
+        filteredSessions.forEach((s) => {
+          const m = calcSessionMetrics(s);
+          count += m.count; buyins += m.buyins; payouts += m.payouts; itm += m.itm; ft += m.ft; sec += s.elapsedSeconds || 0;
+          (s.tournaments || []).forEach((t) => {
+            const k = fmtMap[t.format] ? t.format : 'Regular';
+            const net = (Number(t.bounties) || 0) + (Number(t.cashout) || 0) - (Number(t.buyin) || 0) * (Number(t.entries) || 1);
+            fmtMap[k].profit += net;
+            fmtMap[k].count += 1;
+          });
+        });
+
+        const profit = payouts - buyins;
+        const roi = buyins > 0 ? (profit / buyins) * 100 : 0;
+        const abi = count > 0 ? buyins / count : 0;
+        const itmPct = count > 0 ? (itm / count) * 100 : 0;
+        const hrs = sec / 3600;
+        const hourly = hrs > 0 ? profit / hrs : 0;
+
+        const chrono = [...filteredSessions].sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+        let run = 0;
+        const curve = chrono.map((s) => {
+          run += calcSessionMetrics(s).profit;
+          return { date: s.date, value: Number(run.toFixed(2)) };
+        });
+
+        return { count, profit, roi, abi, itmPct, ft, hourly, fmtMap, curve };
+      }, [filteredSessions]);
+
+      // =======================================================================
+      // BACKUP EXPORT / IMPORT
+      // =======================================================================
+      const exportJSON = () => {
+        const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `mtt-grind-hub-${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('JSON-бэкап скачан');
+      };
+
+      const exportCSV = () => {
+        const head = ['Дата', 'Турниров', 'Входов', 'ABI', 'Бай-ины', 'Баунти', 'Призовые', 'Профит', 'ROI%', 'Часы'];
+        const rows = appState.sessions.map((s) => {
+          const m = calcSessionMetrics(s);
+          return [s.date, m.count, m.entries, m.abi.toFixed(2), m.buyins.toFixed(2), m.bounties.toFixed(2), m.cashes.toFixed(2), m.profit.toFixed(2), m.roi.toFixed(1), ((s.elapsedSeconds || 0) / 3600).toFixed(2)];
+        });
+        const csv = '\uFEFF' + [head.join(','), ...rows.map((r) => r.join(','))].join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `mtt-sessions-${new Date().toISOString().slice(0, 10)}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('CSV скачан');
+      };
+
+      const importJSON = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            if (Array.isArray(parsed.sessions)) {
+              mutateState(parsed);
+              showToast('Бэкап восстановлен!');
+            } else {
+              showToast('Неверный формат файла', 'err');
+            }
+          } catch {
+            showToast('Ошибка чтения JSON', 'err');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      };
+
+      const copyPhoneLink = () => {
+        if (!syncCfg.dbUrl || !syncCfg.roomKey) {
+          showToast('Сначала введи URL базы и ключ комнаты', 'err');
+          return;
+        }
+        const link = `${window.location.origin}${window.location.pathname}?db=${encodeURIComponent(syncCfg.dbUrl.trim())}&room=${encodeURIComponent(syncCfg.roomKey.trim())}`;
+        copyToClipboard(link).then(() => showToast('Ссылка для телефона скопирована!'));
+      };
+
+      // Sync Status Pill visual
+      const syncPill = {
+        live: { label: '● Облако LIVE', cls: 'bg-emerald-500/15 border-emerald-500/50 text-emerald-300' },
+        connecting: { label: '● Синхронизация...', cls: 'bg-amber-500/15 border-amber-500/50 text-amber-300 animate-pulse' },
+        error: { label: '● Ошибка', cls: 'bg-rose-500/15 border-rose-500/50 text-rose-300' },
+        local: { label: '● Локально', cls: 'bg-slate-800 border-slate-700 text-slate-300' },
+      }[syncStatus];
+
+      const visibleGg = useMemo(
+        () => (ggCat === 'ALL' ? GGPOKER_TOURNAMENTS : GGPOKER_TOURNAMENTS.filter((t) => t.cat === ggCat)),
+        [ggCat]
+      );
+
+      // =======================================================================
+      // RENDER
+      // =======================================================================
+      return (
+        <div className="min-h-screen bg-slate-950 text-slate-100 pb-10">
+          {/* TOAST */}
+          {toast && (
+            <div className={`fixed bottom-4 right-4 z-50 px-4 py-2.5 rounded-xl border text-xs font-bold shadow-2xl flex items-center gap-2 ${
+              toast.type === 'err' ? 'bg-rose-950 border-rose-500/60 text-rose-200' : 'bg-emerald-950 border-emerald-500/60 text-emerald-200'
+            }`}>
+              {toast.type === 'err' ? <Icons.Alert className="w-4 h-4 text-rose-400" /> : <Icons.Check className="w-4 h-4 text-emerald-400" />}
+              <span>{toast.msg}</span>
+            </div>
+          )}
+
+          {/* HEADER (HIDDEN IN OBS STREAM VIEW) */}
+          {!streamView && (
+            <header className="sticky top-0 z-30 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 shadow-lg">
+              <div className="max-w-7xl mx-auto px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+                {/* Brand + Bankroll + Milestone */}
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <div className="flex items-center gap-2">
+                    <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center shadow">
+                      <Icons.Trophy className="w-4 h-4 text-white" />
+                    </div>
+                    <span className="font-extrabold text-sm tracking-tight text-white hidden sm:inline">
+                      MTT Grind Hub <span className="text-emerald-400">0→1M$</span>
+                    </span>
+                  </div>
+
+                  {/* Bankroll */}
+                  <div className="flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1 text-xs">
+                    <span className="text-slate-400">БР:</span>
+                    {editBr ? (
+                      <div className="flex items-center gap-1">
+                        <input
+                          type="number"
+                          step="0.01"
+                          value={brInput}
+                          onChange={(e) => setBrInput(e.target.value)}
+                          className="w-16 bg-slate-900 border border-emerald-500 rounded px-1 py-0.5 text-xs text-white"
+                        />
+                        <button
+                          onClick={() => {
+                            const v = parseFloat(brInput);
+                            if (!isNaN(v) && v >= 0) mutateState({ startingBankroll: v });
+                            setEditBr(false);
+                          }}
+                          className="text-emerald-400"
+                        >
+                          <Icons.Check className="w-3.5 h-3.5" />
+                        </button>
+                        <button onClick={() => setEditBr(false)} className="text-slate-400">
+                          <Icons.X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        onClick={() => { setBrInput(String(appState.startingBankroll)); setEditBr(true); }}
+                        className="font-bold text-emerald-400 hover:text-emerald-300 flex items-center gap-1"
+                      >
+                        {fmtMoney(currentBankroll)}
+                        <Icons.Edit className="w-3 h-3 text-slate-500" />
+                      </button>
+                    )}
+                    <div className="hidden md:flex items-center gap-1.5 pl-2 border-l border-slate-800">
+                      <div className="w-16 h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                        <div className="h-full bg-gradient-to-r from-emerald-500 to-amber-400" style={{ width: `${milestone.pct}%` }} />
+                      </div>
+                      <span className="text-[10px] text-slate-400 font-mono">→${milestone.next.toLocaleString('en-US')}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Timer + Break + Cloud Status */}
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <div className="flex items-center gap-1 bg-slate-950 border border-slate-800 rounded-lg px-2 py-1">
+                    <Icons.Clock className="w-3.5 h-3.5 text-cyan-400" />
+                    <span className="font-mono text-xs font-bold text-white">{fmtHMS(currentSession.elapsedSeconds)}</span>
+                    <button
+                      onClick={() => setIsTimerRunning((r) => !r)}
+                      className={`p-1 rounded ${isTimerRunning ? 'bg-amber-500/20 text-amber-400' : 'bg-emerald-500/20 text-emerald-400'}`}
+                      title={isTimerRunning ? 'Пауза' : 'Старт'}
+                    >
+                      {isTimerRunning ? <Icons.Pause className="w-3 h-3" /> : <Icons.Play className="w-3 h-3" />}
+                    </button>
+                    <button
+                      onClick={() => { setIsTimerRunning(false); updateCurrentSession({ elapsedSeconds: 0, startedAt: null }); }}
+                      className="p-1 rounded bg-slate-800 text-slate-400 hover:text-white"
+                      title="Сбросить таймер"
+                    >
+                      <Icons.RotateCcw className="w-3 h-3" />
+                    </button>
+                  </div>
+
+                  <div className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-mono font-bold border ${
+                    breakInfo.state === 'break'
+                      ? 'bg-rose-500/20 border-rose-500 text-rose-300 animate-pulse'
+                      : breakInfo.state === 'soon'
+                      ? 'bg-amber-500/20 border-amber-400 text-amber-300'
+                      : 'bg-slate-950 border-slate-800 text-cyan-300'
+                  }`}>
+                    <Icons.Coffee className="w-3 h-3" />
+                    <span>{breakInfo.text}</span>
+                  </div>
+
+                  <button
+                    onClick={() => setActiveTab('stats')}
+                    className={`px-2 py-1 rounded-lg text-[11px] font-bold border transition ${syncPill.cls}`}
+                    title="Настройки синхронизации ПК ↔ Телефон"
+                  >
+                    {syncPill.label}
+                  </button>
+                </div>
+              </div>
+
+              {/* 5 NAVIGATION TABS */}
+              <div className="max-w-7xl mx-auto px-2 flex items-center gap-1 overflow-x-auto border-t border-slate-800/80">
+                {[
+                  { id: 'pre', label: '1. ДО' },
+                  { id: 'live', label: '2. LIVE' },
+                  { id: 'post', label: '3. ПОСЛЕ' },
+                  { id: 'charts', label: 'Чарты' },
+                  { id: 'stats', label: 'Стата / Облако' },
+                ].map((t) => (
+                  <button
+                    key={t.id}
+                    onClick={() => setActiveTab(t.id)}
+                    className={`px-3.5 py-2 text-xs font-bold border-b-2 transition whitespace-nowrap ${
+                      activeTab === t.id
+                        ? 'border-emerald-400 text-emerald-400 bg-emerald-500/10'
+                        : 'border-transparent text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            </header>
+          )}
+
+          {/* MAIN CONTENT */}
+          <main className={`max-w-7xl mx-auto px-3 ${streamView ? 'pt-3' : 'pt-4'}`}>
+            {/* ============================================================== */}
+            {/* TAB 1: "1. ДО"                                                 */}
+            {/* ============================================================== */}
+            {activeTab === 'pre' && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  {/* Sleep & Energy */}
+                  <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-4">
+                    <h2 className="text-sm font-bold text-white">Режим сна и состояние (старт 05:00)</h2>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="bg-slate-950 border border-slate-800 rounded-xl p-3">
+                        <label className="block text-[11px] text-slate-400 mb-1">Подъём</label>
+                        <input
+                          type="time"
+                          value={currentSession.wakeUpTime || '03:30'}
+                          onChange={(e) => updateCurrentSession({ wakeUpTime: e.target.value })}
+                          className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm font-bold text-white"
+                        />
+                      </div>
+                      <div className="bg-slate-950 border border-slate-800 rounded-xl p-3">
+                        <label className="block text-[11px] text-slate-400 mb-1">Отбой</label>
+                        <input
+                          type="time"
+                          value={currentSession.bedTime || '21:00'}
+                          onChange={(e) => updateCurrentSession({ bedTime: e.target.value })}
+                          className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm font-bold text-white"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-slate-300 font-medium">Сколько спал (часов)</span>
+                        <span className="font-extrabold text-white">{currentSession.sleepHours} ч</span>
+                      </div>
+                      <div className="grid grid-cols-6 gap-1.5">
+                        {[5, 6, 6.5, 7, 7.5, 8].map((h) => (
+                          <button
+                            key={h}
+                            onClick={() => updateCurrentSession({ sleepHours: h })}
+                            className={`py-1.5 rounded-lg text-xs font-bold border transition ${
+                              currentSession.sleepHours === h
+                                ? 'bg-emerald-500/20 border-emerald-500 text-emerald-300'
+                                : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
+                            }`}
+                          >
+                            {h}ч
+                          </button>
+                        ))}
+                      </div>
+                      {currentSession.sleepHours < 6 && (
+                        <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/40 text-xs text-rose-200 flex items-start gap-2">
+                          <Icons.Alert className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                          <span>Сон меньше 6 часов! Снизь количество столов на 30% и закрой позднюю регу раньше.</span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-slate-300 font-medium">Бодрость и фокус (1–10)</span>
+                        <span className={`font-extrabold ${currentSession.focusScore >= 7 ? 'text-emerald-400' : currentSession.focusScore >= 6 ? 'text-amber-400' : 'text-rose-400'}`}>
+                          {currentSession.focusScore} / 10
+                        </span>
+                      </div>
+                      <input
+                        type="range" min="1" max="10"
+                        value={currentSession.focusScore}
+                        onChange={(e) => updateCurrentSession({ focusScore: Number(e.target.value) })}
+                        className="w-full accent-emerald-500 cursor-pointer"
+                      />
+                      {currentSession.focusScore < 6 && (
+                        <p className="text-[11px] text-amber-300">Совет тренера: фокус ниже 6 — играй только понятные форматы на 3–4 столах без тильт-рег.</p>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Study Tracker */}
+                  <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h2 className="text-sm font-bold text-white">Трекер обучения до сессии</h2>
+                      <span className="px-2.5 py-1 rounded-lg bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 text-xs font-bold">
+                        Итого: {studyMinutesToday} мин
+                      </span>
+                    </div>
+                    <div className="space-y-2">
+                      {STUDY_ITEMS.map((item) => {
+                        const st = (currentSession.study || {})[item.id] || { done: false, minutes: item.defaultMin };
+                        return (
+                          <div key={item.id} className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border ${st.done ? 'bg-emerald-500/10 border-emerald-500/40' : 'bg-slate-950 border-slate-800'}`}>
+                            <button
+                              onClick={() => updateCurrentSession((s) => ({ ...s, study: { ...(s.study || {}), [item.id]: { ...st, done: !st.done } } }))}
+                              className="flex items-center gap-2.5 text-left flex-1"
+                            >
+                              <div className={`w-5 h-5 rounded-md flex items-center justify-center border ${st.done ? 'bg-emerald-500 border-emerald-400 text-white' : 'border-slate-600'}`}>
+                                {st.done && <Icons.Check className="w-3.5 h-3.5" />}
+                              </div>
+                              <span className={`text-xs font-medium ${st.done ? 'text-emerald-200' : 'text-slate-300'}`}>{item.label}</span>
+                            </button>
+                            <div className="flex items-center gap-1">
+                              <input
+                                type="number" min="0" max="300"
+                                value={st.minutes}
+                                onChange={(e) => updateCurrentSession((s) => ({ ...s, study: { ...(s.study || {}), [item.id]: { ...st, minutes: Number(e.target.value) || 0 } } }))}
+                                className="w-12 bg-slate-900 border border-slate-700 rounded px-1.5 py-1 text-center text-xs text-white"
+                              />
+                              <span className="text-[10px] text-slate-500">мин</span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Focus Rules & Grid Plan */}
+                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-4">
+                  <div>
+                    <label className="block text-xs font-bold text-amber-300 mb-1.5">Фокус на сессию (1–2 правила из теории)</label>
+                    <input
+                      type="text"
+                      placeholder="Главное правило на сегодня..."
+                      value={currentSession.focusRules || ''}
+                      onChange={(e) => updateCurrentSession({ focusRules: e.target.value })}
+                      className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:border-emerald-500 focus:outline-none"
+                    />
+                    <div className="flex flex-wrap gap-1.5 mt-2">
+                      {FOCUS_PRESETS.map((p, i) => (
+                        <button
+                          key={i}
+                          onClick={() => updateCurrentSession((s) => ({ ...s, focusRules: s.focusRules ? `${s.focusRules} • ${p}` : p }))}
+                          className="text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700"
+                        >
+                          + {p}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-800">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-xs text-slate-400 font-semibold">План сетки:</span>
+                      {[
+                        { k: 'Regular', l: 'Regular' },
+                        { k: 'PKO', l: 'PKO' },
+                        { k: 'Mystery', l: 'Mystery' },
+                        { k: 'Ocean', l: 'Ocean' },
+                        { k: 'NoTiltPLO', l: 'Без тильт-рег PLO' },
+                      ].map((item) => {
+                        const on = Boolean(currentSession.gridChecklist?.[item.k]);
+                        return (
+                          <button
+                            key={item.k}
+                            onClick={() => updateCurrentSession((s) => ({ ...s, gridChecklist: { ...(s.gridChecklist || {}), [item.k]: !on } }))}
+                            className={`px-2.5 py-1 rounded-lg text-xs font-semibold border ${
+                              on ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-300' : 'bg-slate-950 border-slate-800 text-slate-500'
+                            }`}
+                          >
+                            {on ? '✓ ' : ''}{item.l}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <button
+                      onClick={() => { if (!isTimerRunning) setIsTimerRunning(true); setActiveTab('live'); }}
+                      className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-sm font-extrabold shadow-lg"
+                    >
+                      Начать сессию → LIVE
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ============================================================== */}
+            {/* TAB 2: "2. LIVE" (LANDSCAPE PHONE CONTROLLER + OBS VIEW)       */}
+            {/* ============================================================== */}
+            {activeTab === 'live' && (
+              <div className="space-y-3">
+                {/* Top Control Strip / OBS Header */}
+                <div className={`rounded-2xl p-2.5 flex flex-wrap items-center justify-between gap-2 border ${
+                  streamView ? 'bg-slate-900/90 border-emerald-500/40' : 'bg-slate-900 border-slate-800'
+                }`}>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {!streamView && (
+                      <>
+                        <select
+                          value={currentSession.id}
+                          onChange={(e) => { mutateState({ activeSessionId: e.target.value }); setSelectedTId(null); }}
+                          className="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs font-semibold text-white"
+                        >
+                          {appState.sessions.map((s, idx) => (
+                            <option key={s.id} value={s.id}>
+                              {s.date} ({s.tournaments?.length || 0} турн.) {idx === 0 ? '• Текущая' : ''}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          onClick={() => {
+                            const fresh = createSession();
+                            setIsTimerRunning(false);
+                            mutateState((p) => ({ ...p, activeSessionId: fresh.id, sessions: [fresh, ...p.sessions] }));
+                            setSelectedTId(null);
+                            showToast('Новая сессия создана');
+                          }}
+                          className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700"
+                        >
+                          + Новая
+                        </button>
+                      </>
+                    )}
+
+                    {streamView && (
+                      <div className="flex items-center gap-2 pr-2 border-r border-slate-800">
+                        <span className="font-mono text-sm font-extrabold text-cyan-300">{fmtHMS(currentSession.elapsedSeconds)}</span>
+                        <span className="text-xs text-slate-400">БР: <strong className="text-emerald-400">{fmtMoney(currentBankroll)}</strong></span>
+                      </div>
+                    )}
+
+                    <div className="flex items-center gap-1.5 flex-wrap text-xs">
+                      <span className="px-2 py-1 rounded-lg bg-slate-950 border border-slate-800">
+                        Столов: <strong className="text-emerald-400">{curMetrics.active}</strong>
+                      </span>
+                      <span className="px-2 py-1 rounded-lg bg-slate-950 border border-slate-800">
+                        Бай-ины: <strong className="text-white">{fmtMoney(curMetrics.buyins)}</strong>
+                      </span>
+                      <span className="px-2 py-1 rounded-lg bg-slate-950 border border-slate-800">
+                        Баунти: <strong className="text-amber-400">{fmtMoney(curMetrics.bounties)}</strong>
+                      </span>
+                      <span className="px-2 py-1 rounded-lg bg-slate-950 border border-slate-800">
+                        Профит: <strong className={curMetrics.profit >= 0 ? 'text-emerald-400' : 'text-rose-400'}>{fmtMoney(curMetrics.profit, true)}</strong>
+                      </span>
+                    </div>
+                  </div>
+
+                  <button
+                    onClick={() => setStreamView((v) => !v)}
+                    className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition ${
+                      streamView ? 'bg-emerald-500/20 border-emerald-500 text-emerald-300' : 'bg-slate-950 border-slate-700 text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    <Icons.Monitor className="w-3.5 h-3.5" />
+                    {streamView ? 'Выйти из OBS' : 'Стрим-вид (OBS)'}
+                  </button>
+                </div>
+
+                {/* GGPOKER $1-$15 QUICK ADD DECK */}
+                {!streamView && (
+                  <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1 flex-wrap">
+                        {[
+                          { id: 'ALL', label: 'Все ($1–$15)' },
+                          { id: 'PKO', label: 'PKO / Bounty' },
+                          { id: 'Regular', label: 'Regular / Daily' },
+                          { id: 'MysteryOcean', label: 'Mystery & Ocean' },
+                        ].map((c) => (
+                          <button
+                            key={c.id}
+                            onClick={() => setGgCat(c.id)}
+                            className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border transition ${
+                              ggCat === c.id ? 'bg-emerald-500/20 border-emerald-500 text-emerald-300' : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
+                            }`}
+                          >
+                            {c.label}
+                          </button>
+                        ))}
+                      </div>
+                      <button
+                        onClick={() => setShowCustomModal(true)}
+                        className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold active:scale-95"
+                      >
+                        <Icons.Plus className="w-3.5 h-3.5" />
+                        Свой турнир
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2 max-h-48 overflow-y-auto pr-1">
+                      {visibleGg.map((t, i) => {
+                        const cls =
+                          t.format === 'PKO' ? 'border-cyan-500/40 bg-cyan-950/30 hover:bg-cyan-900/40 text-cyan-300' :
+                          t.format === 'Regular' ? 'border-indigo-500/40 bg-indigo-950/30 hover:bg-indigo-900/40 text-indigo-300' :
+                          t.format === 'Mystery' ? 'border-purple-500/40 bg-purple-950/30 hover:bg-purple-900/40 text-purple-300' :
+                          'border-teal-500/40 bg-teal-950/30 hover:bg-teal-900/40 text-teal-300';
+                        return (
+                          <button
+                            key={i}
+                            onClick={() => handleAddTournament(t)}
+                            className={`border rounded-xl p-2 text-left active:scale-95 transition flex flex-col justify-between min-h-[52px] ${cls}`}
+                          >
+                            <div className="flex items-center justify-between w-full">
+                              <span className="text-xs font-extrabold text-white">${t.buyin.toFixed(2)}</span>
+                              <span className="text-[9px] uppercase font-bold opacity-80">{t.format}</span>
+                            </div>
+                            <span className="text-[11px] font-medium text-slate-200 leading-tight truncate mt-0.5">{t.name}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* ACTIVE & FINISHED TOURNAMENTS LIST */}
+                <div className="space-y-2">
+                  {(currentSession.tournaments || []).length === 0 ? (
+                    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-xs text-slate-400">
+                      Нажми на любой турнир GGPoker выше, чтобы добавить его в сессию.
+                    </div>
+                  ) : (
+                    (currentSession.tournaments || []).map((t) => {
+                      const isSel = selectedTId === t.id && !streamView;
+                      const cost = (t.buyin || 0) * (t.entries || 1);
+                      const net = (t.bounties || 0) + (t.cashout || 0) - cost;
+
+                      const startPct = Math.min(94, ((t.startOffsetMs || 0) / sessionSpanMs) * 100);
+                      const endOff = t.status === 'finished' && t.endOffsetMs != null ? t.endOffsetMs : sessionSpanMs;
+                      const widthPct = Math.max(5, Math.min(100 - startPct, ((endOff - (t.startOffsetMs || 0)) / sessionSpanMs) * 100));
+                      const durMs = Math.max(0, endOff - (t.startOffsetMs || 0));
+
+                      const barCls =
+                        t.status === 'finished' ? 'from-slate-600 to-slate-500' :
+                        t.ft || t.itm ? 'from-amber-500 to-yellow-400' :
+                        'from-emerald-500 to-cyan-400';
+
+                      return (
+                        <div
+                          key={t.id}
+                          className={`bg-slate-900 border rounded-xl p-3 transition ${
+                            isSel ? 'border-emerald-500 ring-1 ring-emerald-500/40' : t.status === 'finished' ? 'border-slate-800/70 opacity-75' : 'border-slate-800'
+                          }`}
+                        >
+                          <div
+                            onClick={() => {
+                              if (!streamView) {
+                                setSelectedTId(isSel ? null : t.id);
+                                setShowBountyRow(false);
+                                setShowBustRow(false);
+                              }
+                            }}
+                            className={!streamView ? 'cursor-pointer' : ''}
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="font-bold text-xs sm:text-sm text-white">{t.name}</span>
+                                <span className="px-1.5 py-0.5 rounded bg-slate-800 text-cyan-300 text-[10px] font-bold">{t.format}</span>
+                                <span className="text-[11px] text-slate-400">
+                                  {t.entries > 1 ? `x${t.entries} · ` : ''}{fmtMoney(cost)}
+                                </span>
+                                {t.bounties > 0 && <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[10px] font-bold">KO +{fmtMoney(t.bounties)}</span>}
+                                {t.lateRegEnded && <span className="px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-[10px] font-bold">LR</span>}
+                                {t.itm && <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">ITM</span>}
+                                {t.ft && <span className="px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 text-[10px] font-bold">FT</span>}
+                                {t.status === 'finished' && <span className="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold">Вылет {t.place ? `#${t.place}` : ''}</span>}
+                              </div>
+                              <span className={`text-xs sm:text-sm font-extrabold ${net >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                                {fmtMoney(net, true)}
+                              </span>
+                            </div>
+
+                            {/* Live Timeline Bar */}
+                            <div className="relative w-full h-5 bg-slate-950 rounded-lg overflow-hidden border border-slate-800">
+                              <div
+                                className={`absolute top-0.5 bottom-0.5 rounded-md bg-gradient-to-r ${barCls} flex items-center justify-end px-2 transition-all duration-1000`}
+                                style={{ left: `${startPct}%`, width: `${widthPct}%` }}
+                              >
+                                <span className="text-[10px] font-mono font-extrabold text-slate-950 whitespace-nowrap">{fmtDurShort(durMs)}</span>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* INLINE TOUCH-FRIENDLY ACTION DECK */}
+                          {isSel && (
+                            <div className="mt-3 pt-3 border-t border-slate-800 space-y-2.5">
+                              <div className="grid grid-cols-3 sm:grid-cols-7 gap-1.5">
+                                <button
+                                  onClick={() => { setShowBountyRow((v) => !v); setShowBustRow(false); }}
+                                  className={`py-2.5 px-2 rounded-xl text-xs font-extrabold border active:scale-95 ${
+                                    showBountyRow ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+                                  }`}
+                                >
+                                  + Баунти
+                                </button>
+                                <button
+                                  onClick={() => {
+                                    updateT(t.id, (x) => ({ ...x, entries: (x.entries || 1) + 1, status: 'active', endOffsetMs: null }));
+                                    showToast('+ Re-entry');
+                                  }}
+                                  className="py-2.5 px-2 rounded-xl bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 text-xs font-extrabold active:scale-95"
+                                >
+                                  + Re-entry
+                                </button>
+                                <button
+                                  onClick={() => updateT(t.id, (x) => ({ ...x, lateRegEnded: !x.lateRegEnded }))}
+                                  className={`py-2.5 px-2 rounded-xl text-xs font-extrabold border active:scale-95 ${
+                                    t.lateRegEnded ? 'bg-indigo-500 text-white border-indigo-400' : 'bg-slate-800 border-slate-700 text-slate-300'
+                                  }`}
+                                >
+                                  Конец ЛР
+                                </button>
+                                <button
+                                  onClick={() => updateT(t.id, (x) => ({ ...x, itm: !x.itm }))}
+                                  className={`py-2.5 px-2 rounded-xl text-xs font-extrabold border active:scale-95 ${
+                                    t.itm ? 'bg-emerald-500 text-slate-950 border-emerald-400' : 'bg-slate-800 border-slate-700 text-slate-300'
+                                  }`}
+                                >
+                                  ITM
+                                </button>
+                                <button
+                                  onClick={() => updateT(t.id, (x) => ({ ...x, ft: !x.ft, itm: !x.ft ? true : x.itm }))}
+                                  className={`py-2.5 px-2 rounded-xl text-xs font-extrabold border active:scale-95 ${
+                                    t.ft ? 'bg-amber-400 text-slate-950 border-amber-300' : 'bg-slate-800 border-slate-700 text-slate-300'
+                                  }`}
+                                >
+                                  Финалка
+                                </button>
+                                <button
+                                  onClick={() => { setShowBustRow((v) => !v); setShowBountyRow(false); }}
+                                  className={`py-2.5 px-2 rounded-xl text-xs font-extrabold border active:scale-95 ${
+                                    showBustRow ? 'bg-rose-600 text-white border-rose-400' : 'bg-rose-500/15 border-rose-500/40 text-rose-300'
+                                  }`}
+                                >
+                                  Вылет
+                                </button>
+                                <button
+                                  onClick={() => {
+                                    updateCurrentSession((s) => ({ ...s, tournaments: (s.tournaments || []).filter((x) => x.id !== t.id) }));
+                                    setSelectedTId(null);
+                                  }}
+                                  className="py-2.5 px-2 rounded-xl bg-slate-950 border border-slate-800 text-slate-400 hover:text-rose-400 text-xs font-bold flex items-center justify-center"
+                                  title="Удалить турнир"
+                                >
+                                  <Icons.Trash className="w-4 h-4" />
+                                </button>
+                              </div>
+
+                              {showBountyRow && (
+                                <div className="flex flex-wrap items-center gap-1.5 bg-slate-950 p-2 rounded-xl border border-slate-800">
+                                  {BOUNTY_CHIPS.map((amt) => (
+                                    <button
+                                      key={amt}
+                                      onClick={() => addBounty(t.id, amt)}
+                                      className="px-2.5 py-1.5 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-200 text-xs font-extrabold active:scale-95"
+                                    >
+                                      +${amt.toFixed(2)}
+                                    </button>
+                                  ))}
+                                  <div className="flex items-center gap-1 ml-auto">
+                                    <input
+                                      type="number" step="0.01" placeholder="Своя $"
+                                      value={customBounty}
+                                      onChange={(e) => setCustomBounty(e.target.value)}
+                                      className="w-20 bg-slate-900 border border-amber-500/40 rounded-lg px-2 py-1.5 text-xs text-white"
+                                    />
+                                    <button onClick={() => addBounty(t.id, customBounty)} className="px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-xs font-extrabold">OK</button>
+                                  </div>
+                                </div>
+                              )}
+
+                              {showBustRow && (
+                                <div className="flex flex-wrap items-center gap-2 bg-slate-950 p-2 rounded-xl border border-slate-800">
+                                  <div className="flex items-center gap-1.5 text-xs">
+                                    <span className="text-slate-400">Приз ($):</span>
+                                    <input
+                                      type="number" step="0.01" value={bustCash}
+                                      onChange={(e) => setBustCash(e.target.value)}
+                                      className="w-20 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white"
+                                    />
+                                  </div>
+                                  <div className="flex items-center gap-1.5 text-xs">
+                                    <span className="text-slate-400">Место:</span>
+                                    <input
+                                      type="text" placeholder="14" value={bustPlace}
+                                      onChange={(e) => setBustPlace(e.target.value)}
+                                      className="w-16 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white"
+                                    />
+                                  </div>
+                                  <button onClick={() => bustTournament(t.id)} className="px-4 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-bold ml-auto">
+                                    Завершить
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+
+                {/* COMPACT A/B/C QUALITY BAR */}
+                {!streamView && (
+                  <div className="bg-slate-900/80 border border-slate-800 rounded-xl px-3 py-2 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[11px] text-slate-500 mr-1">Качество:</span>
+                        {[
+                          { g: 'A', cls: 'text-emerald-400 border-emerald-500/30' },
+                          { g: 'B', cls: 'text-amber-400 border-amber-500/30' },
+                          { g: 'C', cls: 'text-rose-400 border-rose-500/30' },
+                        ].map((item) => (
+                          <button
+                            key={item.g}
+                            onClick={() => {
+                              updateCurrentSession((s) => ({
+                                ...s,
+                                gameQuality: { ...(s.gameQuality || { A: 0, B: 0, C: 0 }), [item.g]: ((s.gameQuality || {})[item.g] || 0) + 1 },
+                              }));
+                              if (item.g === 'C') setTiltAlert(true);
+                              showToast(`Отмечено: ${item.g}-game`);
+                            }}
+                            className={`px-2.5 py-1 rounded-lg bg-slate-950 border text-[11px] font-bold active:scale-95 ${item.cls}`}
+                          >
+                            {item.g}-game ({(currentSession.gameQuality || {})[item.g] || 0})
+                          </button>
+                        ))}
+                      </div>
+                      <button
+                        onClick={() => setActiveTab('post')}
+                        className="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[11px] font-bold"
+                      >
+                        + Спот / Итоги
+                      </button>
+                    </div>
+
+                    {tiltAlert && (
+                      <div className="p-2 rounded-lg bg-rose-500/15 border border-rose-500/40 text-xs text-rose-200 flex items-center justify-between gap-2">
+                        <span>Стоп-тильт! Закрой регистрацию в новые турниры, сделай 5 глубоких вдохов и переключись на базовый ABC-покер.</span>
+                        <button onClick={() => setTiltAlert(false)} className="text-rose-300 hover:text-white"><Icons.X className="w-4 h-4" /></button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ============================================================== */}
+            {/* TAB 3: "3. ПОСЛЕ" (POST-SESSION & SPOTS)                       */}
+            {/* ============================================================== */}
+            {activeTab === 'post' && (
+              <div className="space-y-4">
+                <section className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="text-sm font-bold text-white">Итоги сессии ({currentSession.date})</h2>
+                    <button
+                      onClick={() => {
+                        setIsTimerRunning(false);
+                        updateCurrentSession({ status: 'completed' });
+                        showToast('Сессия сохранена в историю!');
+                      }}
+                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold"
+                    >
+                      Завершить и сохранить сессию
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">
+                    {[
+                      { l: 'Турниров / ABI', v: `${curMetrics.count} / ${fmtMoney(curMetrics.abi)}` },
+                      { l: 'Бай-ины / Баунти', v: `${fmtMoney(curMetrics.buyins)} / ${fmtMoney(curMetrics.bounties)}` },
+                      { l: 'Профит / ROI', v: `${fmtMoney(curMetrics.profit, true)} (${curMetrics.roi.toFixed(0)}%)`, c: curMetrics.profit >= 0 ? 'text-emerald-400' : 'text-rose-400' },
+                      { l: 'ITM / FT', v: `${curMetrics.itm} (${curMetrics.itmPct.toFixed(0)}%) / ${curMetrics.ft}`, c: 'text-amber-400' },
+                      { l: 'Часы / A-B-C', v: `${(currentSession.elapsedSeconds / 3600).toFixed(1)}ч · ${currentSession.gameQuality?.A || 0}/${currentSession.gameQuality?.B || 0}/${currentSession.gameQuality?.C || 0}` },
+                    ].map((k, i) => (
+                      <div key={i} className="bg-slate-950 border border-slate-800 rounded-xl p-2.5">
+                        <div className="text-[10px] text-slate-400">{k.l}</div>
+                        <div className={`text-xs font-extrabold mt-0.5 ${k.c || 'text-white'}`}>{k.v}</div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                    <textarea
+                      rows={2} placeholder="Главная ошибка дня (лик)..."
+                      value={currentSession.summary?.mainLeak || ''}
+                      onChange={(e) => updateCurrentSession((s) => ({ ...s, summary: { ...(s.summary || {}), mainLeak: e.target.value } }))}
+                      className="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white"
+                    />
+                    <textarea
+                      rows={2} placeholder="Главное удачное решение дня..."
+                      value={currentSession.summary?.bestDecision || ''}
+                      onChange={(e) => updateCurrentSession((s) => ({ ...s, summary: { ...(s.summary || {}), bestDecision: e.target.value } }))}
+                      className="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white"
+                    />
+                    <textarea
+                      rows={2} placeholder="Что внедряем в следующую сессию..."
+                      value={currentSession.summary?.nextFocus || ''}
+                      onChange={(e) => updateCurrentSession((s) => ({ ...s, summary: { ...(s.summary || {}), nextFocus: e.target.value } }))}
+                      className="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white"
+                    />
+                  </div>
+                </section>
+
+                {/* HAND REVIEW SPOTS */}
+                <section onPaste={handleSpotPaste} className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-4">
+                  <h2 className="text-sm font-bold text-white">Разбор раздач (жми Ctrl+V в форме, чтобы вставить скриншот)</h2>
+                  <form onSubmit={saveSpot} className="space-y-3 text-xs">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      <select value={spotForm.format} onChange={(e) => setSpotForm({ ...spotForm, format: e.target.value })} className="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white">
+                        {FORMATS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+                      </select>
+                      <select value={spotForm.stage} onChange={(e) => setSpotForm({ ...spotForm, stage: e.target.value })} className="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white">
+                        {STAGES.map((st) => <option key={st} value={st}>{st}</option>)}
+                      </select>
+                      <input type="text" placeholder="Стек (BB) и позиции (25BB, BTN vs BB)" value={spotForm.stackPos} onChange={(e) => setSpotForm({ ...spotForm, stackPos: e.target.value })} className="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white" />
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                      <textarea rows={2} required placeholder="Описание спота и принятое решение *" value={spotForm.desc} onChange={(e) => setSpotForm({ ...spotForm, desc: e.target.value })} className="bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-white" />
+                      <textarea rows={2} placeholder="Вывод / правило на будущее" value={spotForm.rule} onChange={(e) => setSpotForm({ ...spotForm, rule: e.target.value })} className="bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-white" />
+                    </div>
+                    <div className="bg-slate-950 border border-dashed border-slate-700 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <button type="button" onClick={() => fileInputRef.current?.click()} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">
+                          <Icons.Image className="w-3.5 h-3.5" /> Загрузить скрин ({spotForm.screenshots.length}/2)
+                        </button>
+                        <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => { if (e.target.files?.[0]) handleAddScreenshot(e.target.files[0]); e.target.value = ''; }} />
+                        <span className="text-[11px] text-slate-500 hidden sm:inline">или просто Ctrl+V</span>
+                      </div>
+                      {spotForm.screenshots.length > 0 && (
+                        <div className="flex gap-2">
+                          {spotForm.screenshots.map((src, i) => (
+                            <div key={i} className="relative">
+                              <img src={src} alt="spot" onClick={() => setLightboxImg(src)} className="w-14 h-10 object-cover rounded border border-slate-600 cursor-pointer" />
+                              <button type="button" onClick={() => setSpotForm((p) => ({ ...p, screenshots: p.screenshots.filter((_, idx) => idx !== i) }))} className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-rose-600 text-white flex items-center justify-center text-[10px]">×</button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      <button type="submit" className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold ml-auto">Сохранить спот</button>
+                    </div>
+                  </form>
+
+                  {/* Filter & List */}
+                  <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-800 text-xs">
+                    <select value={spotFilterFmt} onChange={(e) => setSpotFilterFmt(e.target.value)} className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-slate-300">
+                      <option value="ALL">Все форматы</option>
+                      {FORMATS.map((f) => <option key={f.id} value={f.id}>{f.id}</option>)}
+                    </select>
+                    <select value={spotFilterStatus} onChange={(e) => setSpotFilterStatus(e.target.value)} className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-slate-300">
+                      <option value="ALL">Все статусы</option>
+                      <option value="OPEN">На разбор</option>
+                      <option value="DONE">Разобрано</option>
+                    </select>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {(appState.spots || [])
+                      .filter((s) => (spotFilterFmt === 'ALL' || s.format === spotFilterFmt) && (spotFilterStatus === 'ALL' || (spotFilterStatus === 'DONE' ? s.resolved : !s.resolved)))
+                      .map((sp) => (
+                        <div key={sp.id} className={`bg-slate-950 border rounded-xl p-3 space-y-2 text-xs ${sp.resolved ? 'border-emerald-500/30 opacity-75' : 'border-slate-800'}`}>
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="px-1.5 py-0.5 rounded bg-slate-800 text-cyan-300 font-bold text-[10px]">{sp.format}</span>
+                              <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 font-bold text-[10px]">{sp.stage}</span>
+                              {sp.stackPos && <span className="text-slate-400">{sp.stackPos}</span>}
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                onClick={() => mutateState((p) => ({ ...p, spots: p.spots.map((x) => (x.id === sp.id ? { ...x, resolved: !x.resolved } : x)) }))}
+                                className={`px-2 py-0.5 rounded text-[10px] font-bold border ${sp.resolved ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300' : 'bg-slate-800 border-slate-700 text-slate-300'}`}
+                              >
+                                {sp.resolved ? '✓ Разобрано' : 'Разобрать'}
+                              </button>
+                              <button
+                                onClick={() => mutateState((p) => ({ ...p, spots: p.spots.filter((x) => x.id !== sp.id) }))}
+                                className="text-slate-500 hover:text-rose-400"
+                              >
+                                <Icons.Trash className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                          <p className="text-slate-200">{sp.desc}</p>
+                          {sp.rule && <p className="text-emerald-300">Вывод: {sp.rule}</p>}
+                          {Array.isArray(sp.screenshots) && sp.screenshots.length > 0 && (
+                            <div className="flex gap-2">
+                              {sp.screenshots.map((src, i) => (
+                                <img key={i} src={src} alt="hand" onClick={() => setLightboxImg(src)} className="w-24 h-16 object-cover rounded-lg border border-slate-700 cursor-pointer hover:border-emerald-400" />
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                  </div>
+                </section>
+              </div>
+            )}
+
+            {/* ============================================================== */}
+            {/* TAB 4: "Чарты" (13x13 PREFLOP MATRIX + EDITOR)                 */}
+            {/* ============================================================== */}
+            {activeTab === 'charts' && (
+              <div className="space-y-4">
+                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800">
+                      {CHART_SCENARIOS.map((sc) => (
+                        <button key={sc.id} onClick={() => setCScenario(sc.id)} className={`px-2.5 py-1.5 rounded-lg text-xs font-bold ${cScenario === sc.id ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-white'}`}>
+                          {sc.label}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800">
+                      {CHART_STACKS.map((st) => (
+                        <button key={st} onClick={() => setCStack(st)} className={`px-2.5 py-1.5 rounded-lg text-xs font-bold ${cStack === st ? 'bg-cyan-600 text-white' : 'text-slate-400 hover:text-white'}`}>
+                          {st === '40BB' ? '40+ BB' : st.replace('BB', ' BB')}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap gap-1">
+                      {(CHART_POSITIONS[cScenario] || []).map((pos) => (
+                        <button key={pos} onClick={() => setCPos(pos)} className={`px-2.5 py-1 rounded-lg text-xs font-bold border ${cPos === pos ? 'bg-indigo-500/25 border-indigo-400 text-indigo-200' : 'bg-slate-950 border-slate-800 text-slate-400'}`}>
+                          {pos}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {CHART_FORMATS.map((f) => (
+                        <button key={f.id} onClick={() => setCFormat(f.id)} className={`px-2.5 py-1 rounded-lg text-xs font-bold border ${cFormat === f.id ? 'bg-amber-500/20 border-amber-400 text-amber-200' : 'bg-slate-950 border-slate-800 text-slate-400'}`}>
+                          {f.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {cEditMode && (
+                  <div className="bg-indigo-950/40 border border-indigo-500/50 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-xs font-bold text-indigo-200 flex items-center gap-1"><Icons.Brush className="w-3.5 h-3.5" /> Кисть:</span>
+                      {Object.values(CHART_ACTIONS).map((a) => (
+                        <button key={a.id} onClick={() => setCBrush(a.id)} className={`px-2.5 py-1 rounded-lg text-xs font-bold border ${cBrush === a.id ? `${a.bg} ring-2 ring-white` : 'bg-slate-950 border-slate-700 text-slate-300'}`}>
+                          {a.short}
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      onClick={() => {
+                        mutateState((p) => {
+                          const next = { ...(p.customCharts || {}) };
+                          delete next[chartKey];
+                          return { ...p, customCharts: next };
+                        });
+                        showToast('Чарт сброшен к базовому');
+                      }}
+                      className="px-3 py-1 rounded-lg bg-slate-800 text-slate-200 text-xs font-bold"
+                    >
+                      Сбросить чарт
+                    </button>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                  {/* 13x13 MATRIX */}
+                  <div className="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-2xl p-3 space-y-3">
+                    <div className="w-full overflow-x-auto">
+                      <div className="poker-matrix-13 min-w-[340px] select-none">
+                        {RANKS.map((_, r) =>
+                          RANKS.map((__, c) => {
+                            const { label } = getHandInfo(r, c);
+                            const act = activeGrid[label] || 'FOLD';
+                            const meta = CHART_ACTIONS[act] || CHART_ACTIONS.FOLD;
+                            const isSel = selHand === label;
+                            return (
+                              <button
+                                key={label}
+                                type="button"
+                                onMouseDown={() => { setSelHand(label); if (cEditMode) { setIsPainting(true); paintHand(label); } }}
+                                onMouseEnter={() => { if (cEditMode && isPainting) paintHand(label); }}
+                                onClick={() => setSelHand(label)}
+                                className={`aspect-square rounded-[4px] border flex items-center justify-center text-[9px] sm:text-[11px] font-extrabold transition ${meta.bg} ${isSel ? 'ring-2 ring-white scale-105 z-10' : 'hover:brightness-110'}`}
+                              >
+                                {label}
+                              </button>
+                            );
+                          })
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                      <div className="flex flex-wrap gap-2.5">
+                        {Object.values(CHART_ACTIONS).map((a) => (
+                          <span key={a.id} className="flex items-center gap-1 text-slate-300">
+                            <span className={`w-2.5 h-2.5 rounded-sm ${a.bar}`} /> {a.short}
+                          </span>
+                        ))}
+                      </div>
+                      <button
+                        onClick={() => setCEditMode((v) => !v)}
+                        className={`px-3 py-1 rounded-lg text-xs font-bold border ${cEditMode ? 'bg-indigo-600 border-indigo-400 text-white' : 'bg-slate-950 border-slate-700 text-slate-300'}`}
+                      >
+                        {cEditMode ? 'Готово (сохранено)' : 'Режим редактора'}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* INSPECTOR */}
+                  <div className="lg:col-span-5 space-y-3">
+                    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+                      <div>
+                        <div className="text-[11px] text-slate-400 uppercase font-bold">{cPos} · {cStack} · {cFormat}</div>
+                        <div className="text-lg font-extrabold text-white">
+                          VPIP: <span className="text-emerald-400">{chartStats.vpipPct.toFixed(1)}%</span>
+                          <span className="text-xs text-slate-400 font-normal ml-1.5">({chartStats.vpipCombos} / 1326 комб)</span>
+                        </div>
+                      </div>
+                      <div className="space-y-2">
+                        {Object.values(CHART_ACTIONS).map((a) => {
+                          const cnt = chartStats.counts[a.id] || 0;
+                          const pct = (cnt / 1326) * 100;
+                          return (
+                            <div key={a.id} className="space-y-1">
+                              <div className="flex justify-between text-[11px]">
+                                <span className={`font-bold ${a.text}`}>{a.label}</span>
+                                <span className="font-mono text-slate-300">{pct.toFixed(1)}% ({cnt})</span>
+                              </div>
+                              <div className="w-full h-1.5 bg-slate-950 rounded-full overflow-hidden">
+                                <div className={`h-full ${a.bar}`} style={{ width: `${pct}%` }} />
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2">
+                      <div className="flex items-center gap-2.5">
+                        <div className={`w-10 h-10 rounded-xl border flex items-center justify-center font-extrabold text-sm ${(CHART_ACTIONS[activeGrid[selHand]] || CHART_ACTIONS.FOLD).bg}`}>
+                          {selHand}
+                        </div>
+                        <div>
+                          <div className="text-sm font-extrabold text-white">Рука {selHand}</div>
+                          <div className="text-xs text-emerald-400 font-bold">{(CHART_ACTIONS[activeGrid[selHand]] || CHART_ACTIONS.FOLD).label}</div>
+                        </div>
+                      </div>
+                      <p className="text-xs text-slate-300 bg-slate-950 border border-slate-800 rounded-xl p-3 leading-relaxed">
+                        {getCoachHandTip(selHand, activeGrid[selHand] || 'FOLD', cScenario, cStack, cPos, cFormat)}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ============================================================== */}
+            {/* TAB 5: "Стата / Облако"                                        */}
+            {/* ============================================================== */}
+            {activeTab === 'stats' && (
+              <div className="space-y-4">
+                {/* FIREBASE CLOUD SYNC PANEL */}
+                <section className="bg-slate-900 border border-emerald-500/40 rounded-2xl p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Icons.Cloud className="w-5 h-5 text-emerald-400" />
+                      <h2 className="text-sm font-extrabold text-white">Синхронизация ПК ↔ Телефон (Firebase Realtime DB)</h2>
+                    </div>
+                    <span className={`px-2.5 py-1 rounded-lg text-xs font-bold border ${syncPill.cls}`}>{syncPill.label}</span>
+                  </div>
+
+                  <p className="text-xs text-slate-400">
+                    Создай бесплатный проект на <strong className="text-slate-200">console.firebase.google.com</strong> → <em>Build → Realtime Database → Create Database</em> (Test mode) → скопируй URL базы ниже и придумай секретный ключ комнаты.
+                  </p>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
+                    <div>
+                      <label className="block text-[11px] text-slate-400 mb-1">Firebase Realtime Database URL</label>
+                      <input
+                        type="url"
+                        placeholder="https://your-project-default-rtdb.europe-west1.firebasedatabase.app"
+                        value={syncCfg.dbUrl}
+                        onChange={(e) => setSyncCfg((p) => ({ ...p, dbUrl: e.target.value }))}
+                        className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-slate-400 mb-1">Секретный ключ комнаты / PIN</label>
+                      <input
+                        type="text"
+                        placeholder="poker-grind-secret-2026"
+                        value={syncCfg.roomKey}
+                        onChange={(e) => setSyncCfg((p) => ({ ...p, roomKey: e.target.value }))}
+                        className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+                      />
+                    </div>
+                  </div>
+
+                  {syncErrorMsg && (
+                    <div className="p-2 rounded-lg bg-rose-500/15 border border-rose-500/40 text-xs text-rose-200">{syncErrorMsg}</div>
+                  )}
+
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    {syncStatus === 'live' ? (
+                      <button onClick={disconnectFirebase} className="px-4 py-2 rounded-xl bg-rose-600/20 border border-rose-500/50 text-rose-300 text-xs font-bold">
+                        Отключить облако
+                      </button>
+                    ) : (
+                      <button onClick={() => connectFirebase(syncCfg.dbUrl, syncCfg.roomKey)} className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">
+                        Подключить облако
+                      </button>
+                    )}
+
+                    <button onClick={copyPhoneLink} className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-cyan-600/20 hover:bg-cyan-600/30 border border-cyan-500/40 text-cyan-200 text-xs font-bold">
+                      <Icons.Link className="w-3.5 h-3.5" />
+                      Скопировать ссылку для телефона
+                    </button>
+                  </div>
+                </section>
+
+                {/* PERIOD FILTER & KPI CARDS */}
+                <div className="flex gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800 w-fit">
+                  {[
+                    { id: 'ALL', l: 'Всё время' },
+                    { id: '30D', l: '30 дней' },
+                    { id: '7D', l: '7 дней' },
+                    { id: 'TODAY', l: 'Сегодня' },
+                  ].map((p) => (
+                    <button key={p.id} onClick={() => setStatsPeriod(p.id)} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${statsPeriod === p.id ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-white'}`}>
+                      {p.l}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                  {[
+                    { l: 'Профит', v: fmtMoney(stats.profit, true), c: stats.profit >= 0 ? 'text-emerald-400' : 'text-rose-400' },
+                    { l: 'ROI', v: `${stats.roi.toFixed(1)}%`, c: 'text-cyan-400' },
+                    { l: 'ABI', v: fmtMoney(stats.abi), c: 'text-white' },
+                    { l: 'ITM %', v: `${stats.itmPct.toFixed(1)}%`, c: 'text-indigo-400' },
+                    { l: '$/час', v: fmtMoney(stats.hourly, true), c: 'text-emerald-300' },
+                    { l: 'Финалки / Турн.', v: `${stats.ft} / ${stats.count}`, c: 'text-amber-400' },
+                  ].map((k, i) => (
+                    <div key={i} className="bg-slate-900 border border-slate-800 rounded-2xl p-3">
+                      <div className="text-[10px] text-slate-400">{k.l}</div>
+                      <div className={`text-sm font-extrabold mt-0.5 ${k.c}`}>{k.v}</div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* SVG PROFIT CURVE & FORMAT BREAKDOWN */}
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                  <div className="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-4">
+                    <h3 className="text-xs font-bold text-white mb-3">Кривая профита ($)</h3>
+                    <ProfitCurveSVG data={stats.curve} />
+                  </div>
+
+                  <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2.5">
+                    <h3 className="text-xs font-bold text-white">Профит по форматам</h3>
+                    {Object.entries(stats.fmtMap).map(([fmt, d]) => (
+                      <div key={fmt} className="flex items-center justify-between bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs">
+                        <div>
+                          <span className="font-bold text-white">{fmt}</span>
+                          <span className="text-slate-500 ml-1.5">({d.count} турн.)</span>
+                        </div>
+                        <span className={`font-extrabold ${d.profit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{fmtMoney(d.profit, true)}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* BACKUP & SESSION HISTORY */}
+                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-xs font-bold text-white">История сессий и локальный бэкап</h3>
+                    <div className="flex flex-wrap gap-2">
+                      <button onClick={exportCSV} className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs font-semibold text-slate-200"><Icons.Download className="w-3.5 h-3.5 text-emerald-400" /> CSV</button>
+                      <button onClick={exportJSON} className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs font-semibold text-slate-200"><Icons.Download className="w-3.5 h-3.5 text-amber-400" /> Экспорт JSON</button>
+                      <button onClick={() => importInputRef.current?.click()} className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs font-semibold text-slate-200"><Icons.Upload className="w-3.5 h-3.5 text-cyan-400" /> Импорт JSON</button>
+                      <input ref={importInputRef} type="file" accept="application/json" className="hidden" onChange={importJSON} />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    {filteredSessions.map((s) => {
+                      const m = calcSessionMetrics(s);
+                      return (
+                        <div key={s.id} className="bg-slate-950 border border-slate-800 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <div>
+                            <span className="font-bold text-white">{s.date}</span>
+                            <span className="text-slate-400 ml-2">{m.count} турн. ({m.entries} вх.) · {((s.elapsedSeconds || 0) / 3600).toFixed(1)}ч · Сон {s.sleepHours}ч</span>
+                          </div>
+                          <div className="flex items-center gap-2.5">
+                            <span className={`font-extrabold ${m.profit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{fmtMoney(m.profit, true)}</span>
+                            <button onClick={() => { mutateState({ activeSessionId: s.id }); setActiveTab('live'); }} className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold">Открыть</button>
+                            {appState.sessions.length > 1 && (
+                              <button
+                                onClick={() => mutateState((p) => {
+                                  const next = p.sessions.filter((x) => x.id !== s.id);
+                                  return { ...p, sessions: next, activeSessionId: p.activeSessionId === s.id ? next[0].id : p.activeSessionId };
+                                })}
+                                className="text-slate-500 hover:text-rose-400"
+                              >
+                                <Icons.Trash className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
+          </main>
+
+          {/* CUSTOM TOURNAMENT MODAL */}
+          {showCustomModal && (
+            <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-sm w-full p-4 space-y-3 text-xs">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-bold text-white">Добавить свой турнир</h3>
+                  <button onClick={() => setShowCustomModal(false)} className="text-slate-400"><Icons.X className="w-4 h-4" /></button>
+                </div>
+                <input type="text" placeholder="Название турнира" value={customT.name} onChange={(e) => setCustomT({ ...customT, name: e.target.value })} className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white" />
+                <div className="grid grid-cols-2 gap-2">
+                  <input type="number" step="0.01" placeholder="Бай-ин $" value={customT.buyin} onChange={(e) => setCustomT({ ...customT, buyin: e.target.value })} className="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white" />
+                  <select value={customT.format} onChange={(e) => setCustomT({ ...customT, format: e.target.value })} className="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white">
+                    {FORMATS.map((f) => <option key={f.id} value={f.id}>{f.id}</option>)}
+                  </select>
+                </div>
+                <button
+                  onClick={() => {
+                    handleAddTournament({ name: customT.name, buyin: parseFloat(customT.buyin) || 0, format: customT.format });
+                    setShowCustomModal(false);
+                    setCustomT({ name: '', buyin: '5.40', format: 'PKO' });
+                  }}
+                  className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold"
+                >
+                  Добавить в сетку
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* LIGHTBOX */}
+          {lightboxImg && (
+            <div onClick={() => setLightboxImg(null)} className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4 cursor-zoom-out">
+              <img src={lightboxImg} alt="Full hand" className="max-w-full max-h-[90vh] rounded-xl border border-slate-700 shadow-2xl" />
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // =========================================================================
+    // CLEAN INLINE SVG PROFIT CURVE (Zero external chart library dependency)
+    // =========================================================================
+    function ProfitCurveSVG({ data }) {
+      if (!data || data.length === 0) {
+        return <div className="h-44 flex items-center justify-center text-xs text-slate-500">Нет данных для графика</div>;
+      }
+      const pts = data.length === 1 ? [{ date: 'Старт', value: 0 }, data[0]] : data;
+      const w = 600, h = 180, pad = 24;
+      const vals = pts.map((d) => d.value);
+      const minV = Math.min(0, ...vals);
+      const maxV = Math.max(10, ...vals);
+      const range = maxV - minV || 1;
+
+      const coords = pts.map((d, i) => {
+        const x = pad + (i / (pts.length - 1)) * (w - pad * 2);
+        const y = h - pad - ((d.value - minV) / range) * (h - pad * 2);
+        return { x, y, ...d };
+      });
+
+      const zeroY = h - pad - ((0 - minV) / range) * (h - pad * 2);
+      const linePath = coords.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+      const areaPath = `${linePath} L ${coords[coords.length - 1].x.toFixed(1)} ${zeroY.toFixed(1)} L ${coords[0].x.toFixed(1)} ${zeroY.toFixed(1)} Z`;
+      const lastVal = pts[pts.length - 1].value;
+      const strokeColor = lastVal >= 0 ? '#10b981' : '#f43f5e';
+
+      return (
+        <div className="w-full overflow-hidden">
+          <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-44">
+            <line x1={pad} y1={zeroY} x2={w - pad} y2={zeroY} stroke="#334155" strokeDasharray="4 4" strokeWidth="1" />
+            <path d={areaPath} fill={strokeColor} fillOpacity="0.15" />
+            <path d={linePath} fill="none" stroke={strokeColor} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+            {coords.map((p, i) => (
+              <g key={i}>
+                <circle cx={p.x} cy={p.y} r="3.5" fill={strokeColor} />
+                {(i === 0 || i === coords.length - 1) && (
+                  <text x={p.x} y={p.y - 8} textAnchor={i === 0 ? 'start' : 'end'} fill="#cbd5e1" fontSize="10" fontWeight="700">
+                    {fmtMoney(p.value, true)}
+                  </text>
+                )}
+              </g>
+            ))}
+          </svg>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
